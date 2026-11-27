@@ -756,7 +756,7 @@ body:not(.nohover) .door:hover .plaque{filter:brightness(1.2)}
       </svg>
       <h1>Eggman's <em>Math Base</em></h1>
       <p>Dr. Eggman locked every door in his secret base. The code is written above
-         each one &mdash; add one, pick the door that matches, and tunnel your way to
+         each one &mdash; do the sum, pick the door that matches, and tunnel your way to
          the middle, where <b id="intro-goal">Tails</b> is waiting. Rings are hidden
          down the wrong turns.</p>
       <div id="castpick">
@@ -779,12 +779,9 @@ body:not(.nohover) .door:hover .plaque{filter:brightness(1.2)}
           </div>
         </div>
         <div class="panel setting">
-          <span class="panel-label">Maths</span>
-          <div class="seg" id="seg-math">
-            <button data-v="1" aria-pressed="true">Add 1</button>
-            <button data-v="2" aria-pressed="false">Add 1&nbsp;or&nbsp;2</button>
-            <button data-v="3" aria-pressed="false">Add 1&ndash;3</button>
-          </div>
+          <span class="panel-label">Biggest number added</span>
+          <input class="numin" id="add-input" type="number" min="1" max="9" step="1"
+                 value="1" inputmode="numeric" aria-describedby="limit-note">
         </div>
         <div class="panel setting">
           <span class="panel-label">Biggest first number</span>
@@ -871,7 +868,8 @@ const ORDER = ["N", "E", "S", "W"];
 /* y for the sum: [with dots below, centred on the plaque] */
 const SUM_Y = { N: [178, 192], W: [306, 320], E: [306, 320], S: [686, 700] };
 const NUMWORD = ["zero","one","two","three","four","five","six","seven","eight","nine","ten",
-                 "eleven","twelve"];
+                 "eleven","twelve","thirteen","fourteen","fifteen","sixteen","seventeen",
+                 "eighteen"];
 const show = (el, on) => { el.style.display = on ? "" : "none"; };
 
 function mulberry32(a) {
@@ -1195,11 +1193,16 @@ const limitNow = () => {
      grown-up was clearly nudging downwards. Only a non-number falls back. */
   return Number.isFinite(v) ? Math.max(2, Math.min(9, v)) : 9;
 };
+/* same clamping as the limit; 1-9 keeps every sum at eighteen or under */
+const addNow = () => {
+  const v = parseInt(settings.maxAdd, 10);
+  return Number.isFinite(v) ? Math.max(1, Math.min(9, v)) : 1;
+};
 function makeProblem(cell) {
   const rnd = Math.random;
   const dirs = openDirs(cell);
   const good = correctDir(cell);
-  const maxAdd = settings.maxAdd;
+  const maxAdd = addNow();
   const cap = limitNow();            /* the biggest first number, set by the grown-up */
   const LO = 2, hi = cap + maxAdd;
   const addFor = (sum) => {
@@ -1232,8 +1235,8 @@ function makeProblem(cell) {
 function dotRow(g, left, add) {
   g.textContent = "";
   const total = left + add;
-  const gap = total > 10 ? 12 : total > 8 ? 14 : 16;
-  const r = total > 10 ? 4.4 : total > 8 ? 5 : 5.6;
+  const gap = total > 14 ? 10 : total > 10 ? 12 : total > 8 ? 14 : 16;
+  const r = total > 14 ? 3.8 : total > 10 ? 4.4 : total > 8 ? 5 : 5.6;
   for (let i = 0; i < total; i++) {
     const c = document.createElementNS("http://www.w3.org/2000/svg", "circle");
     c.setAttribute("cx", ((i - (total - 1) / 2) * gap).toFixed(1));
@@ -1290,7 +1293,8 @@ function renderPips(nn) {
   stopCounting();
   box.textContent = "";
   if (!settings.dots || !nn) return;
-  const gap = nn > 10 ? 18 : nn > 8 ? 20 : 23, r = nn > 10 ? 6.8 : nn > 8 ? 7.5 : 8.5;
+  const gap = nn > 14 ? 15 : nn > 10 ? 18 : nn > 8 ? 20 : 23,
+        r = nn > 14 ? 5.8 : nn > 10 ? 6.8 : nn > 8 ? 7.5 : 8.5;
   for (let i = 0; i < nn; i++) {
     const c = document.createElementNS(SVGNS, "circle");
     c.setAttribute("cx", ((i - (nn - 1) / 2) * gap).toFixed(1));
@@ -1558,7 +1562,8 @@ function markSeg(id, value) {
 }
 const limitInput = $("limit-input");
 function updateLimitNote() {
-  const plus = { 1: "+ 1", 2: "+ 1 or 2", 3: "+ 1, 2 or 3" }[settings.maxAdd] || "+ 1";
+  const a = addNow();
+  const plus = a === 1 ? "+ 1" : a === 2 ? "+ 1 or 2" : "+ 1\u2013" + a;
   $("limit-example").textContent = "1\u2013" + limitNow() + " " + plus;
 }
 function applyLimit() {
@@ -1573,10 +1578,21 @@ limitInput.value = limitNow();
 /* clamp on commit, not on every keystroke, so typing is not fought */
 limitInput.addEventListener("change", applyLimit);
 limitInput.addEventListener("blur", applyLimit);
+const addInput = $("add-input");
+function applyAdd() {
+  settings.maxAdd = addInput.value;
+  const v = addNow();
+  settings.maxAdd = v;
+  addInput.value = v;
+  saveSettings();
+  updateLimitNote();
+}
+addInput.value = addNow();
+addInput.addEventListener("change", applyAdd);
+addInput.addEventListener("blur", applyAdd);
 updateLimitNote();
 
 seg("seg-size",  (v) => { settings.size = +v; });
-seg("seg-math",  (v) => { settings.maxAdd = +v; updateLimitNote(); });
 seg("seg-dots",  (v) => { settings.dots = v === "on"; if (problem) { renderRoom(); renderPips(problem.target); } });
 seg("seg-guide", (v) => { settings.guide = v; });
 seg("seg-voice", (v) => { settings.voice = v === "on"; });
@@ -1584,7 +1600,6 @@ seg("seg-sound", (v) => { settings.sound = v === "on"; });
 buildPickers();
 mountCast();
 markSeg("seg-size", settings.size);
-markSeg("seg-math", settings.maxAdd);
 markSeg("seg-dots", settings.dots ? "on" : "off");
 markSeg("seg-guide", settings.guide);
 markSeg("seg-voice", settings.voice ? "on" : "off");
