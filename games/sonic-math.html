@@ -1,0 +1,1623 @@
+<title>Eggman's Math Base</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee&family=Nunito:wght@400;700;900&display=swap">
+<style>
+/* ============================================================
+   EGGMAN'S MATH BASE
+   Single committed visual world: a 16-bit industrial villain
+   lair seen as a cutaway diorama. Deliberately one theme --
+   a light-mode secret base makes no sense -- so every colour
+   is painted explicitly and nothing is inherited from the host.
+   ============================================================ */
+:root{
+  --void:#0E1116;
+  --void-2:#161D26;
+  --steel:#2A3340;
+  --steel-hi:#44536A;
+  --steel-lo:#1A212B;
+  --hazard:#F4B51E;
+  --hazard-lo:#7A5510;
+  --eggred:#D1332E;
+  --neon:#35E0C8;
+  --neon-lo:#14655A;
+  --bone:#EDE7DA;
+  --ink:#0A0D11;
+
+  --display:"Bungee","Arial Black",system-ui,sans-serif;
+  --body:"Nunito","Trebuchet MS",system-ui,sans-serif;
+
+  --panel-r:14px;
+  --rail:268px;
+}
+@media (max-width:1300px){:root{--rail:244px}}
+@media (max-width:1120px){:root{--rail:206px}}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{
+  background:var(--void);
+  color:var(--bone);
+  font-family:var(--body);
+  overflow:hidden;
+  -webkit-font-smoothing:antialiased;
+}
+button{font-family:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:4px solid var(--neon);outline-offset:3px}
+
+/* ---------- shell ---------- */
+/* The room and the control panels get their own columns. Floating the HUD
+   over the room put the lock-code console on top of the south doorway and
+   the scanner on top of the east sign, so the room owns the middle and
+   nothing is ever drawn over a door. */
+#app{position:relative;width:100%;height:100vh;height:100dvh;overflow:hidden;
+  display:grid;grid-template-columns:var(--rail) minmax(0,1fr) var(--rail);
+  gap:14px;padding:20px 18px;
+  background:
+    radial-gradient(120% 90% at 50% 0%, #1C2531 0%, var(--void) 60%, #070A0D 100%);
+}
+.rail{display:grid;grid-template-rows:1fr auto;gap:12px;align-items:center;
+  min-width:0;min-height:0;grid-row:1}
+/* pinned rather than left to source order: the overlays sit between the
+   stage and the rails in the markup */
+.rail.left{grid-column:1}
+#stagewrap{grid-column:2;grid-row:1;position:relative;min-width:0;min-height:0}
+.rail.right{grid-column:3}
+#stage{position:absolute;inset:0;width:100%;height:100%;display:block}
+
+/* ---------- hazard strip used top and bottom ---------- */
+.chevrons{
+  position:absolute;left:0;right:0;height:10px;z-index:6;pointer-events:none;
+  background:repeating-linear-gradient(115deg,
+    var(--hazard) 0 18px, var(--ink) 18px 36px);
+  opacity:.55;
+}
+.chevrons.top{top:0;box-shadow:0 2px 14px #000a}
+.chevrons.bottom{bottom:0}
+
+/* ---------- generic HUD panel ---------- */
+.panel{
+  background:linear-gradient(180deg,#273140 0%,#1A222C 100%);
+  border:2px solid #0A0D11;
+  border-radius:var(--panel-r);
+  box-shadow:
+    inset 0 1px 0 #5A6B82,
+    inset 0 -2px 0 #0D1117,
+    0 8px 22px #000000a8;
+  position:relative;
+}
+.panel::before,.panel::after{
+  /* corner bolts */
+  content:"";position:absolute;width:7px;height:7px;border-radius:50%;
+  background:radial-gradient(circle at 35% 30%, #8A9AB0, #2B3340 70%);
+  box-shadow:0 0 0 1px #0A0D11;
+}
+.panel::before{top:7px;left:7px}
+.panel::after{top:7px;right:7px}
+.panel-label{
+  font-family:var(--display);font-size:11px;letter-spacing:.14em;
+  color:var(--hazard);text-transform:uppercase;
+}
+
+/* ---------- top-left: progress readouts ---------- */
+#readouts{display:flex;gap:10px}
+.stat{
+  padding:9px 14px 8px;flex:1;min-width:0;
+  display:flex;flex-direction:column;gap:2px;
+}
+.stat .v{
+  font-family:var(--display);font-size:28px;line-height:1;
+  font-variant-numeric:tabular-nums;
+}
+.stat.rings .v{color:var(--hazard)}
+.stat.rooms .v{color:var(--neon)}
+
+/* ---------- top-right: minimap ---------- */
+#mapwrap{padding:26px 14px 13px}
+#mapwrap .panel-label{position:absolute;top:9px;left:0;right:0;text-align:center}
+#minimap{display:block;width:100%;height:auto;aspect-ratio:1/1;
+  border-radius:6px;background:#0A0D11;
+  box-shadow:inset 0 0 0 2px #000, inset 0 0 26px #000;}
+#maplegend{
+  margin-top:11px;display:grid;grid-template-columns:auto auto;gap:5px 12px;
+  font-size:12px;font-weight:700;letter-spacing:.04em;color:#9FB0C6;
+}
+#maplegend i{display:inline-block;width:10px;height:10px;border-radius:2px;
+  margin-right:6px;vertical-align:-1px}
+
+/* ---------- bottom-centre: the lock-code console ---------- */
+#console{display:flex;flex-direction:column;gap:12px;padding:28px 18px 20px}
+#console > .panel-label{position:absolute;top:9px;left:0;right:0;text-align:center}
+#code-line{display:flex;align-items:center;gap:12px}
+#egg-slot{
+  width:96px;flex:0 0 96px;margin:0 auto;border-radius:10px;
+  background:linear-gradient(180deg,#1F2833,#121922);
+  border:2px solid #0A0D11;display:grid;place-items:center;padding:5px 5px 0;
+}
+#egg-slot svg{width:100%;height:auto;display:block}
+#code-text{font-size:17px;font-weight:700;color:var(--bone);line-height:1.3;text-align:center}
+#code-text b{color:var(--neon)}
+
+/* ---------- bottom-right: controls ---------- */
+#tools{display:flex;flex-direction:column;gap:8px}
+.tool{
+  font-family:var(--display);font-size:13px;letter-spacing:.1em;text-transform:uppercase;
+  padding:11px 15px;border-radius:10px;border:2px solid #0A0D11;
+  background:linear-gradient(180deg,#303B4B,#1E2631);
+  box-shadow:inset 0 1px 0 #5A6B82, 0 4px 0 #0C1016, 0 8px 16px #0009;
+  transition:transform .08s ease, background .15s ease;
+  width:100%;text-align:center;
+}
+.tool:hover{background:linear-gradient(180deg,#3B4859,#242E3B)}
+.tool:active{transform:translateY(3px);box-shadow:inset 0 1px 0 #5A6B82,0 1px 0 #0C1016}
+.tool.on{color:var(--ink);background:linear-gradient(180deg,#FFD35E,var(--hazard));
+  box-shadow:inset 0 1px 0 #FFF0B8, 0 4px 0 #7A5510, 0 8px 16px #0009}
+.tool.hintbtn{color:var(--neon)}
+
+/* ---------- door plaques (inside the SVG, styled here) ---------- */
+svg [hidden]{display:none}
+.door{cursor:pointer}
+.door .hit{fill:transparent}
+.door .glow{opacity:.42;transition:opacity .2s ease}
+.door .ringpulse{opacity:0;transform-box:view-box;transform-origin:center}
+.door .plaque{transition:filter .15s ease}
+#holo-pips circle{fill:#F4B51E;transition:opacity .16s ease}
+#holo-pips.counting circle{opacity:.22}
+#holo-pips.counting circle.lit{opacity:1}
+
+/* Hover brightens; it never draws the teal ring. That ring means one thing
+   only -- "this is the correct door" -- and sharing it with hover made every
+   doorway under the cursor look like the answer.
+   .nohover holds hover off until the pointer actually moves, because travelling
+   to the next room leaves the cursor sitting on whatever door is now there. */
+body:not(.nohover) .door:hover .glow{opacity:.92}
+body:not(.nohover) .door:hover .plaque{filter:brightness(1.2)}
+.door .sum{
+  font-family:var(--display);font-size:50px;fill:var(--bone);
+  text-anchor:middle;dominant-baseline:central;
+  paint-order:stroke;stroke:#0A0D11;stroke-width:5px;
+}
+.door .dot{fill:var(--hazard)}
+.door .dot.add{fill:var(--neon)}
+.door.guide .plaque-face{fill:#2F4A48}
+.door.guide .ringpulse{animation:guide 1.9s ease-in-out infinite}
+.door.shake{animation:shake .4s}
+@keyframes guide{0%,100%{opacity:.3;transform:scale(1)}50%{opacity:.68;transform:scale(1.03)}}
+@keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-7px)}
+  40%{transform:translateX(7px)}60%{transform:translateX(-4px)}80%{transform:translateX(4px)}}
+
+#hero{transition:transform .42s cubic-bezier(.4,0,.5,1)}
+#hero-bob.idle{animation:bob 1.9s ease-in-out infinite}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+.tails-twirl{transform-box:fill-box;transform-origin:92% 82%;
+  animation:swish 1.5s ease-in-out infinite}
+.cheer{animation:bob 1.6s ease-in-out infinite}
+@keyframes swish{0%,100%{transform:rotate(-7deg)}50%{transform:rotate(8deg)}}
+#ring-pickup{cursor:pointer}
+#ring-pickup .rr{animation:spinring 2.2s linear infinite;transform-origin:672px 470px}
+@keyframes spinring{0%{transform:scaleX(1)}25%{transform:scaleX(.18)}
+  50%{transform:scaleX(1)}75%{transform:scaleX(.18)}100%{transform:scaleX(1)}}
+
+/* ---------- screen flash on travel ---------- */
+#flash{
+  position:absolute;inset:0;z-index:7;pointer-events:none;background:var(--void);
+  opacity:0;transition:opacity .19s ease;
+}
+#flash.on{opacity:.92}
+
+/* ---------- overlays: title / win ---------- */
+.overlay{
+  position:absolute;inset:0;z-index:9;display:flex;overflow:auto;padding:24px;
+  background:radial-gradient(70% 70% at 50% 40%, #16202Bee 0%, #05080Bf2 100%);
+  backdrop-filter:blur(3px);
+}
+.overlay[hidden]{display:none}
+.card{
+  width:min(980px,100%);margin:auto;flex:0 0 auto;padding:30px 34px 28px;text-align:center;
+  display:flex;flex-direction:column;align-items:center;gap:18px;
+}
+.card h1{
+  font-family:var(--display);margin:0;line-height:.95;text-wrap:balance;
+  font-size:clamp(34px,6vw,62px);color:var(--bone);
+  text-shadow:0 4px 0 #0A0D11, 0 0 36px #F4B51E33;
+}
+.card h1 em{font-style:normal;color:var(--hazard);display:block}
+.card p{margin:0;font-size:18px;line-height:1.45;max-width:54ch;color:#C9D4E2}
+.card .egg-big{width:170px}
+.bigbtn{
+  font-family:var(--display);font-size:clamp(16px,2.4vw,22px);letter-spacing:.06em;
+  text-transform:uppercase;padding:20px 30px;border-radius:16px;border:3px solid #0A0D11;
+  width:min(440px,100%);
+  background:linear-gradient(180deg,#FFD35E,var(--hazard));color:var(--ink);
+  box-shadow:inset 0 2px 0 #FFF2C4, 0 7px 0 #7A5510, 0 14px 26px #0009;
+  transition:transform .08s ease;
+}
+.bigbtn:active{transform:translateY(5px);box-shadow:inset 0 2px 0 #FFF2C4,0 2px 0 #7A5510}
+.bigbtn.alt{background:linear-gradient(180deg,#4BF0DA,var(--neon));
+  box-shadow:inset 0 2px 0 #C6FFF6, 0 7px 0 #14655A, 0 14px 26px #0009}
+.bigbtn.ghost{background:linear-gradient(180deg,#303B4B,#1E2631);color:var(--bone);
+  box-shadow:inset 0 1px 0 #5A6B82, 0 7px 0 #0C1016, 0 14px 26px #0009}
+.btnrow{display:flex;flex-direction:column;gap:12px;width:min(440px,100%)}
+
+/* settings grid on the title card */
+#castpick{display:grid;grid-template-columns:1fr 1fr;gap:14px;width:100%}
+/* a narrower minimum fits four settings per row, buying back the height the
+   picker row costs */
+#settings{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));
+  gap:14px;width:100%;
+}
+.setting{padding:12px 14px 13px;text-align:left}
+.setting .panel-label{display:block;margin-bottom:9px}
+.charpick{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.charbtn{
+  display:flex;flex-direction:column;align-items:center;gap:2px;
+  padding:5px 2px 4px;border-radius:9px;border:2px solid #0A0D11;
+  background:#141B24;color:#A9B8CB;font-weight:900;font-size:10px;line-height:1.1;
+}
+.charbtn svg{width:100%;height:auto;max-height:72px;display:block}
+.charbtn[aria-pressed="true"]{background:var(--hazard);color:var(--ink);
+  box-shadow:inset 0 1px 0 #FFF0B8}
+.numin{
+  width:100%;padding:9px 10px;border-radius:9px;border:2px solid #0A0D11;
+  background:#141B24;color:var(--hazard);font-family:var(--display);
+  font-size:28px;line-height:1;text-align:center;font-variant-numeric:tabular-nums;
+}
+.setting .note{margin:9px 0 0;font-size:12px;line-height:1.35;color:#9FB0C6;font-weight:700}
+.seg{display:flex;gap:5px}
+.seg button{
+  flex:1;padding:10px 4px;border-radius:8px;border:2px solid #0A0D11;
+  background:#141B24;color:#A9B8CB;font-weight:900;font-size:13px;line-height:1.1;
+}
+.seg button[aria-pressed="true"]{background:var(--hazard);color:var(--ink);
+  box-shadow:inset 0 1px 0 #FFF0B8}
+
+#winstats{
+  display:grid;grid-template-columns:repeat(4,1fr);gap:10px;width:100%;
+}
+#winstats .wst{padding:12px 8px 11px;text-align:center}
+#winstats .wv{font-family:var(--display);font-size:30px;color:var(--hazard);
+  font-variant-numeric:tabular-nums;line-height:1}
+#winstats .wl{font-size:11px;font-weight:900;letter-spacing:.09em;text-transform:uppercase;
+  color:#9FB0C6;margin-top:4px}
+#confetti{position:absolute;inset:0;z-index:8;pointer-events:none}
+
+/* toast line for feedback */
+#toast{
+  position:absolute;top:50%;left:50%;transform:translate(-50%,-50%) scale(.8);
+  z-index:7;pointer-events:none;opacity:0;
+  font-family:var(--display);font-size:clamp(30px,5vw,58px);text-align:center;
+  text-shadow:0 5px 0 #0A0D11, 0 0 44px #000;
+  transition:opacity .2s ease, transform .2s ease;
+}
+#toast.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#toast.good{color:var(--neon)}
+#toast.bad{color:var(--hazard)}
+
+@media (max-height:900px){
+  .card{padding:22px 26px 24px;gap:13px}
+  .card .egg-big{width:104px}
+  .card h1{font-size:clamp(26px,4.2vw,42px)}
+  .card p{font-size:15px;line-height:1.4}
+  .bigbtn{padding:15px 24px;font-size:clamp(14px,1.9vw,18px);border-radius:13px}
+  #settings{gap:10px}
+  .setting{padding:9px 11px 10px}
+  .seg button{padding:8px 3px;font-size:12px}
+  #winstats .wv{font-size:25px}
+  .charbtn svg{max-height:56px}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;
+    transition-duration:.001ms!important}
+}
+@media (max-height:760px){
+  #code-text{font-size:14px}
+  .tool{padding:9px 12px;font-size:11px}
+  #mapwrap{padding:24px 12px 10px}
+  #maplegend{font-size:10px;gap:3px 8px}
+}
+</style>
+
+<div id="app">
+
+  <!-- re-usable portrait for the title and win cards -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+    <symbol id="egg-art" viewBox="0 0 100 112">
+      <rect x="36" y="96" width="12" height="12" rx="3" fill="#1A212B"/>
+      <rect x="54" y="96" width="12" height="12" rx="3" fill="#1A212B"/>
+      <path d="M50 34 C78 34 90 60 88 82 C87 95 70 100 50 100 C30 100 13 95 12 82 C10 60 22 34 50 34Z" fill="#D1332E"/>
+      <path d="M50 34 C60 34 68 38 72 44 L28 44 C32 38 40 34 50 34Z" fill="#F0F0F0"/>
+      <circle cx="26" cy="76" r="10" fill="#E8C36A"/><circle cx="74" cy="76" r="10" fill="#E8C36A"/>
+      <ellipse cx="50" cy="26" rx="25" ry="23" fill="#F2C9A0"/>
+      <path d="M25 22 h50" stroke="#2A2320" stroke-width="9" stroke-linecap="round"/>
+      <circle cx="37" cy="23" r="7.5" fill="#6FE3FF"/>
+      <circle cx="63" cy="23" r="7.5" fill="#6FE3FF"/>
+      <path d="M50 30 l7 9 h-14Z" fill="#E8A090"/>
+      <path d="M48 42 C36 42 26 48 20 56 C32 54 40 50 48 46Z" fill="#E8822A" stroke="#6E3408" stroke-width="2.5" stroke-linejoin="round"/>
+      <path d="M52 42 C64 42 74 48 80 56 C68 54 60 50 52 46Z" fill="#E8822A" stroke="#6E3408" stroke-width="2.5" stroke-linejoin="round"/>
+    </symbol>
+  </defs></svg>
+  <div class="chevrons top"></div>
+  <div class="chevrons bottom"></div>
+
+  <!-- ===================== THE ROOM ===================== -->
+  <div id="stagewrap">
+  <svg id="stage" viewBox="0 0 1000 900" preserveAspectRatio="xMidYMid meet"
+       role="group" aria-label="Room inside Eggman's base">
+    <defs>
+      <linearGradient id="gBack" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#2F3A49"/><stop offset="1" stop-color="#1D2531"/>
+      </linearGradient>
+      <linearGradient id="gLeft" x1="1" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#26303D"/><stop offset="1" stop-color="#121820"/>
+      </linearGradient>
+      <linearGradient id="gRight" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#26303D"/><stop offset="1" stop-color="#121820"/>
+      </linearGradient>
+      <linearGradient id="gFloor" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#232C38"/><stop offset="1" stop-color="#39465A"/>
+      </linearGradient>
+      <radialGradient id="gPool" cx="0.5" cy="0.55" r="0.62">
+        <stop offset="0" stop-color="#8FA6C4" stop-opacity=".30"/>
+        <stop offset="1" stop-color="#8FA6C4" stop-opacity="0"/>
+      </radialGradient>
+      <linearGradient id="gPlaque" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#3A4759"/><stop offset="1" stop-color="#222B37"/>
+      </linearGradient>
+      <radialGradient id="gDoorLight" cx="0.5" cy="0.5" r="0.5">
+        <stop offset="0" stop-color="#35E0C8" stop-opacity=".85"/>
+        <stop offset="1" stop-color="#35E0C8" stop-opacity="0"/>
+      </radialGradient>
+      <pattern id="gHaz" width="28" height="12" patternUnits="userSpaceOnUse"
+               patternTransform="skewX(-22)">
+        <rect width="28" height="12" fill="#0A0D11"/>
+        <rect width="14" height="12" fill="#F4B51E"/>
+      </pattern>
+      <linearGradient id="gLamp" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#FFE9A8" stop-opacity=".55"/>
+        <stop offset="1" stop-color="#FFE9A8" stop-opacity="0"/>
+      </linearGradient>
+    </defs>
+
+    <!-- ceiling void + pipework -->
+    <rect x="0" y="0" width="1000" height="152" fill="#0B0F14"/>
+    <g stroke="#1E2732" stroke-width="9" stroke-linecap="round" opacity=".9">
+      <line x1="40" y1="34" x2="960" y2="34"/>
+      <line x1="90" y1="62" x2="910" y2="62"/>
+      <line x1="150" y1="90" x2="850" y2="90"/>
+    </g>
+
+    <!-- walls -->
+    <polygon points="280,330 720,330 720,150 280,150" fill="url(#gBack)"/>
+    <polygon points="280,330 20,780 20,560 280,150" fill="url(#gLeft)"/>
+    <polygon points="720,330 980,780 980,560 720,150" fill="url(#gRight)"/>
+    <g stroke="#0F141B" stroke-width="2" opacity=".65">
+      <line x1="280" y1="210" x2="720" y2="210"/>
+      <line x1="280" y1="270" x2="720" y2="270"/>
+      <line x1="390" y1="150" x2="390" y2="330"/>
+      <line x1="610" y1="150" x2="610" y2="330"/>
+      <line x1="194" y1="285" x2="194" y2="478"/>
+      <line x1="98"  y1="437" x2="98"  y2="645"/>
+      <line x1="806" y1="285" x2="806" y2="478"/>
+      <line x1="902" y1="437" x2="902" y2="645"/>
+    </g>
+
+    <!-- caged lamps high on the back wall -->
+    <g>
+      <polygon points="316,152 364,152 352,212 328,212" fill="url(#gLamp)"/>
+      <rect x="326" y="156" width="28" height="12" rx="4" fill="#FFE9A8"/>
+      <polygon points="636,152 684,152 672,212 648,212" fill="url(#gLamp)"/>
+      <rect x="646" y="156" width="28" height="12" rx="4" fill="#FFE9A8"/>
+    </g>
+
+    <!-- floor -->
+    <polygon points="280,330 720,330 980,780 20,780" fill="url(#gFloor)"/>
+    <polygon points="280,330 720,330 980,780 20,780" fill="url(#gPool)"/>
+    <g stroke="#1A222C" stroke-width="2" opacity=".75">
+      <line x1="228" y1="420" x2="772" y2="420"/>
+      <line x1="176" y1="510" x2="824" y2="510"/>
+      <line x1="124" y1="600" x2="876" y2="600"/>
+      <line x1="72"  y1="690" x2="928" y2="690"/>
+      <line x1="390" y1="330" x2="260" y2="780"/>
+      <line x1="500" y1="330" x2="500" y2="780"/>
+      <line x1="610" y1="330" x2="740" y2="780"/>
+    </g>
+    <text id="roomtag" x="168" y="742" text-anchor="middle"
+          font-family="Bungee,sans-serif" font-size="22" fill="#8FA6C4" opacity=".18">ROOM</text>
+
+    <!-- Eggman's code, projected in the centre of the floor. It used to sit only in
+         the far corner console, making every comparison against the door signs a
+         long eye journey across the screen. -->
+    <g id="lockholo">
+      <rect x="338" y="350" width="324" height="104" rx="18"
+            fill="#0C2A29" opacity=".86" stroke="#35E0C8" stroke-width="3"/>
+      <text x="500" y="374" text-anchor="middle" font-family="Bungee,sans-serif"
+            font-size="17" letter-spacing="3" fill="#35E0C8">MAKE</text>
+      <text id="holo-num" x="500" y="414" text-anchor="middle" dominant-baseline="middle"
+            font-family="Bungee,sans-serif" font-size="46" fill="#F4B51E">5</text>
+      <g id="holo-pips" transform="translate(500,438)"></g>
+    </g>
+
+    <g id="door-N" class="door" data-dir="N" tabindex="0" role="button">
+      <rect class="hit" x="392" y="100" width="216" height="250"/>
+      <polygon points="430,240 570,240 570,330 430,330" fill="#070A0E"/>
+      <polygon points="430,240 570,240 570,330 430,330" fill="none" stroke="#6F8299" stroke-width="5"/>
+      <polygon points="430,240 570,240 570,330 430,330" fill="none" stroke="#F4B51E" stroke-width="2" opacity=".5"/>
+      <polygon class="glow" points="430,240 570,240 570,330 430,330" fill="url(#gDoorLight)"/>
+      <g class="ringpulse"><polygon points="424,234 576,234 576,336 424,336" fill="none" stroke="#35E0C8" stroke-width="5"/></g>
+      <g class="plaque">
+        <rect x="462" y="90" width="76" height="8" rx="3" fill="#2A3340"/>
+        <line x1="478" y1="98" x2="478" y2="144" stroke="#4A5869" stroke-width="4"/>
+        <line x1="522" y1="98" x2="522" y2="144" stroke="#4A5869" stroke-width="4"/>
+        <polygon class="plaque-face" points="411,144 589,144 603,192 589,240 411,240 397,192" fill="url(#gPlaque)" stroke="#0A0D11" stroke-width="3"/>
+        <text class="sum" x="500" y="178">4 + 1</text>
+        <g class="dots" transform="translate(500,218)"></g>
+      </g>
+    </g>
+
+    <g id="door-W" class="door" data-dir="W" tabindex="0" role="button">
+      <rect class="hit" x="44" y="230" width="212" height="440"/>
+      <polygon points="194,478 98,645 98,531 194,372" fill="#070A0E"/>
+      <polygon points="194,478 98,645 98,531 194,372" fill="none" stroke="#6F8299" stroke-width="5"/>
+      <polygon points="194,478 98,645 98,531 194,372" fill="none" stroke="#F4B51E" stroke-width="2" opacity=".5"/>
+      <polygon class="glow" points="194,478 98,645 98,531 194,372" fill="url(#gDoorLight)"/>
+      <g class="ringpulse"><polygon points="199,482 93,651 93,525 199,366" fill="none" stroke="#35E0C8" stroke-width="5"/></g>
+      <g class="plaque">
+        <rect x="108" y="218" width="76" height="8" rx="3" fill="#2A3340"/>
+        <line x1="124" y1="226" x2="124" y2="272" stroke="#4A5869" stroke-width="4"/>
+        <line x1="168" y1="226" x2="168" y2="272" stroke="#4A5869" stroke-width="4"/>
+        <polygon class="plaque-face" points="64,272 228,272 242,320 228,368 64,368 50,320" fill="url(#gPlaque)" stroke="#0A0D11" stroke-width="3"/>
+        <text class="sum" x="146" y="306">4 + 1</text>
+        <g class="dots" transform="translate(146,346)"></g>
+      </g>
+    </g>
+
+    <g id="door-E" class="door" data-dir="E" tabindex="0" role="button">
+      <rect class="hit" x="744" y="230" width="212" height="440"/>
+      <polygon points="806,478 902,645 902,531 806,372" fill="#070A0E"/>
+      <polygon points="806,478 902,645 902,531 806,372" fill="none" stroke="#6F8299" stroke-width="5"/>
+      <polygon points="806,478 902,645 902,531 806,372" fill="none" stroke="#F4B51E" stroke-width="2" opacity=".5"/>
+      <polygon class="glow" points="806,478 902,645 902,531 806,372" fill="url(#gDoorLight)"/>
+      <g class="ringpulse"><polygon points="801,482 907,651 907,525 801,366" fill="none" stroke="#35E0C8" stroke-width="5"/></g>
+      <g class="plaque">
+        <rect x="816" y="218" width="76" height="8" rx="3" fill="#2A3340"/>
+        <line x1="832" y1="226" x2="832" y2="272" stroke="#4A5869" stroke-width="4"/>
+        <line x1="876" y1="226" x2="876" y2="272" stroke="#4A5869" stroke-width="4"/>
+        <polygon class="plaque-face" points="772,272 936,272 950,320 936,368 772,368 758,320" fill="url(#gPlaque)" stroke="#0A0D11" stroke-width="3"/>
+        <text class="sum" x="854" y="306">4 + 1</text>
+        <g class="dots" transform="translate(854,346)"></g>
+      </g>
+    </g>
+
+    <!-- a ring waits at the end of every wrong branch -->
+    <g id="ring-pickup" tabindex="0" role="button" aria-label="Collect the gold ring" hidden>
+      <ellipse cx="672" cy="508" rx="26" ry="8" fill="#000" opacity=".35"/>
+      <g class="rr">
+        <circle cx="672" cy="470" r="27" fill="none" stroke="#F4B51E" stroke-width="10"/>
+        <circle cx="672" cy="470" r="27" fill="none" stroke="#FFE9A8" stroke-width="3"/>
+      </g>
+    </g>
+
+    <!-- The cast. Cloned into the hero slot and the centre-room slot, so one
+         drawing serves the player, the rescue, and the picker thumbnails.
+         All four share a frame: feet at y=26, head centred at y=-40. -->
+    <g id="cast" style="display:none">
+        <g class="char-art" data-char="sonic">
+          <polygon points="-14,-66 -70,-92 -8,-52" fill="#1E54A8"/>
+          <polygon points="-18,-54 -82,-62 -24,-34" fill="#1E54A8"/>
+          <polygon points="-20,-40 -86,-24 -22,-16" fill="#1E54A8"/>
+          <ellipse cx="-13" cy="26" rx="16" ry="10" fill="#D1332E" stroke="#8A1F1B" stroke-width="2"/>
+          <ellipse cx="15"  cy="26" rx="16" ry="10" fill="#D1332E" stroke="#8A1F1B" stroke-width="2"/>
+          <rect x="-28" y="23" width="30" height="5" rx="2.5" fill="#F0F0F0"/>
+          <rect x="2"   y="23" width="30" height="5" rx="2.5" fill="#F0F0F0"/>
+          <ellipse cx="0" cy="-2" rx="24" ry="26" fill="#2B6FD6" stroke="#17458F" stroke-width="3"/>
+          <ellipse cx="1" cy="4"  rx="15" ry="17" fill="#F2C9A0"/>
+          <ellipse cx="-24" cy="-6" rx="8" ry="14" fill="#2B6FD6" stroke="#17458F" stroke-width="3"/>
+          <ellipse cx="24"  cy="-6" rx="8" ry="14" fill="#2B6FD6" stroke="#17458F" stroke-width="3"/>
+          <polygon points="-25,-58 -17,-82 -6,-61" fill="#2B6FD6" stroke="#17458F" stroke-width="3"/>
+          <polygon points="25,-58 17,-82 6,-61"   fill="#2B6FD6" stroke="#17458F" stroke-width="3"/>
+          <circle cx="0" cy="-40" r="31" fill="#2B6FD6" stroke="#17458F" stroke-width="3"/>
+          <ellipse cx="6" cy="-28" rx="21" ry="15" fill="#F2C9A0"/>
+          <ellipse cx="10" cy="-36" rx="5" ry="4" fill="#2A2320"/>
+          <path d="M3 -24 q8 7 15 0" stroke="#2A2320" stroke-width="3" fill="none" stroke-linecap="round"/>
+          <ellipse cx="-8" cy="-50" rx="9" ry="11" fill="#FFFFFF"/>
+          <ellipse cx="12" cy="-50" rx="9" ry="11" fill="#FFFFFF"/>
+          <circle cx="-5" cy="-48" r="4.5" fill="#1C7A4A"/>
+          <circle cx="15" cy="-48" r="4.5" fill="#1C7A4A"/>
+        </g>
+        <g class="char-art" data-char="tails">
+          <g class="tails-twirl">
+            <path d="M-16 -12 Q-48 -36 -60 -78" stroke="#A85F12" stroke-width="27" fill="none" stroke-linecap="round"/>
+            <path d="M-16 2 Q-56 -12 -86 -40"   stroke="#A85F12" stroke-width="27" fill="none" stroke-linecap="round"/>
+            <path d="M-16 -12 Q-48 -36 -60 -78" stroke="#EE9B33" stroke-width="21" fill="none" stroke-linecap="round"/>
+            <path d="M-16 2 Q-56 -12 -86 -40"   stroke="#EE9B33" stroke-width="21" fill="none" stroke-linecap="round"/>
+            <circle cx="-60" cy="-78" r="15" fill="#F7F1E4" stroke="#A85F12" stroke-width="3"/>
+            <circle cx="-86" cy="-40" r="15" fill="#F7F1E4" stroke="#A85F12" stroke-width="3"/>
+          </g>
+          <ellipse cx="-13" cy="26" rx="16" ry="10" fill="#D1332E" stroke="#8A1F1B" stroke-width="2"/>
+          <ellipse cx="15"  cy="26" rx="16" ry="10" fill="#D1332E" stroke="#8A1F1B" stroke-width="2"/>
+          <rect x="-28" y="23" width="30" height="5" rx="2.5" fill="#F0F0F0"/>
+          <rect x="2"   y="23" width="30" height="5" rx="2.5" fill="#F0F0F0"/>
+          <ellipse cx="0" cy="-2" rx="24" ry="26" fill="#EE9B33" stroke="#A85F12" stroke-width="3"/>
+          <ellipse cx="1" cy="4"  rx="15" ry="17" fill="#F7F1E4"/>
+          <ellipse cx="-24" cy="-6" rx="8" ry="14" fill="#EE9B33" stroke="#A85F12" stroke-width="3"/>
+          <g transform="rotate(-36 23 -12)">
+            <ellipse cx="23" cy="-12" rx="8" ry="15" fill="#EE9B33" stroke="#A85F12" stroke-width="3"/>
+          </g>
+          <circle cx="33" cy="-33" r="9" fill="#F7F1E4" stroke="#A85F12" stroke-width="3"/>
+          <polygon points="-31,-56 -20,-96 -6,-60" fill="#EE9B33" stroke="#A85F12" stroke-width="3"/>
+          <polygon points="31,-56 20,-96 6,-60"   fill="#EE9B33" stroke="#A85F12" stroke-width="3"/>
+          <polygon points="-24,-60 -19,-86 -11,-62" fill="#8C4A12"/>
+          <polygon points="24,-60 19,-86 11,-62"   fill="#8C4A12"/>
+          <circle cx="0" cy="-40" r="30" fill="#EE9B33" stroke="#A85F12" stroke-width="3"/>
+          <polygon points="-20,-62 -6,-80 0,-60" fill="#EE9B33" stroke="#A85F12" stroke-width="3"/>
+          <polygon points="2,-78 18,-66 4,-58"  fill="#EE9B33" stroke="#A85F12" stroke-width="3"/>
+          <ellipse cx="0" cy="-29" rx="21" ry="15" fill="#F7F1E4"/>
+          <ellipse cx="-11" cy="-50" rx="9" ry="11" fill="#FFFFFF"/>
+          <ellipse cx="11"  cy="-50" rx="9" ry="11" fill="#FFFFFF"/>
+          <circle cx="-9" cy="-48" r="4.5" fill="#2A5BA8"/>
+          <circle cx="13" cy="-48" r="4.5" fill="#2A5BA8"/>
+          <ellipse cx="0" cy="-37" rx="5" ry="4" fill="#2A2320"/>
+          <path d="M-8 -25 q8 7 16 0" stroke="#2A2320" stroke-width="3" fill="none" stroke-linecap="round"/>
+        </g>
+        <g class="char-art" data-char="knuckles">
+          <path d="M-14 -52 Q-50 -66 -84 -58" stroke="#8E241C" stroke-width="26" fill="none" stroke-linecap="round"/>
+          <path d="M-14 -36 Q-52 -40 -82 -28" stroke="#8E241C" stroke-width="26" fill="none" stroke-linecap="round"/>
+          <path d="M-14 -52 Q-50 -66 -84 -58" stroke="#C93B30" stroke-width="20" fill="none" stroke-linecap="round"/>
+          <path d="M-14 -36 Q-52 -40 -82 -28" stroke="#C93B30" stroke-width="20" fill="none" stroke-linecap="round"/>
+          <ellipse cx="-13" cy="26" rx="16" ry="10" fill="#C93B30" stroke="#8E241C" stroke-width="2"/>
+          <ellipse cx="15"  cy="26" rx="16" ry="10" fill="#C93B30" stroke="#8E241C" stroke-width="2"/>
+          <rect x="-28" y="23" width="30" height="5" rx="2.5" fill="#F4B51E"/>
+          <rect x="2"   y="23" width="30" height="5" rx="2.5" fill="#F4B51E"/>
+          <ellipse cx="0" cy="-2" rx="24" ry="26" fill="#C93B30" stroke="#8E241C" stroke-width="3"/>
+          <path d="M-18 -16 Q0 14 18 -16 Q0 -1 -18 -16 Z" fill="#F7F1E4"/>
+          <circle cx="-27" cy="8" r="11" fill="#F7F1E4" stroke="#8E241C" stroke-width="3"/>
+          <circle cx="27"  cy="8" r="11" fill="#F7F1E4" stroke="#8E241C" stroke-width="3"/>
+          <circle cx="0" cy="-40" r="31" fill="#C93B30" stroke="#8E241C" stroke-width="3"/>
+          <ellipse cx="4" cy="-28" rx="20" ry="14" fill="#F2C9A0"/>
+          <ellipse cx="8" cy="-36" rx="5" ry="4" fill="#2A2320"/>
+          <path d="M1 -24 q7 6 14 0" stroke="#2A2320" stroke-width="3" fill="none" stroke-linecap="round"/>
+          <ellipse cx="-9" cy="-50" rx="9" ry="11" fill="#FFFFFF"/>
+          <ellipse cx="11" cy="-50" rx="9" ry="11" fill="#FFFFFF"/>
+          <circle cx="-6" cy="-48" r="4.5" fill="#2A2320"/>
+          <circle cx="14" cy="-48" r="4.5" fill="#2A2320"/>
+          <path d="M-20 -61 l14 5" stroke="#8E241C" stroke-width="4" stroke-linecap="round"/>
+          <path d="M22 -61 l-14 5" stroke="#8E241C" stroke-width="4" stroke-linecap="round"/>
+        </g>
+        <g class="char-art" data-char="amy">
+          <circle cx="-28" cy="-48" r="16" fill="#E06A9E"/>
+          <circle cx="-32" cy="-26" r="13" fill="#E06A9E"/>
+          <circle cx="28"  cy="-48" r="16" fill="#E06A9E"/>
+          <circle cx="32"  cy="-26" r="13" fill="#E06A9E"/>
+          <ellipse cx="-13" cy="26" rx="16" ry="10" fill="#D1332E" stroke="#8A1F1B" stroke-width="2"/>
+          <ellipse cx="15"  cy="26" rx="16" ry="10" fill="#D1332E" stroke="#8A1F1B" stroke-width="2"/>
+          <rect x="-28" y="23" width="30" height="5" rx="2.5" fill="#F0F0F0"/>
+          <rect x="2"   y="23" width="30" height="5" rx="2.5" fill="#F0F0F0"/>
+          <polygon points="-14,-24 14,-24 29,18 -29,18" fill="#D1332E" stroke="#8A1F1B" stroke-width="3"/>
+          <ellipse cx="-25" cy="-10" rx="7" ry="13" fill="#F5A6C8" stroke="#C06089" stroke-width="3"/>
+          <ellipse cx="25"  cy="-10" rx="7" ry="13" fill="#F5A6C8" stroke="#C06089" stroke-width="3"/>
+          <circle cx="0" cy="-40" r="31" fill="#F5A6C8" stroke="#C06089" stroke-width="3"/>
+          <path d="M-30 -50 Q0 -72 30 -50" stroke="#D1332E" stroke-width="9" fill="none" stroke-linecap="round"/>
+          <ellipse cx="3" cy="-28" rx="20" ry="14" fill="#F7D9C4"/>
+          <ellipse cx="7" cy="-36" rx="5" ry="4" fill="#2A2320"/>
+          <path d="M0 -24 q7 6 14 0" stroke="#2A2320" stroke-width="3" fill="none" stroke-linecap="round"/>
+          <ellipse cx="-9" cy="-50" rx="9" ry="11" fill="#FFFFFF"/>
+          <ellipse cx="11" cy="-50" rx="9" ry="11" fill="#FFFFFF"/>
+          <circle cx="-6" cy="-48" r="4.5" fill="#1C7A4A"/>
+          <circle cx="14" cy="-48" r="4.5" fill="#1C7A4A"/>
+        </g>
+        <g class="char-art" data-char="shadow">
+          <polygon points="-14,-62 -70,-92 -8,-50" fill="#24242D" stroke="#64647A" stroke-width="2"/>
+          <polygon points="-18,-48 -84,-58 -22,-30" fill="#24242D" stroke="#64647A" stroke-width="2"/>
+          <polygon points="-18,-36 -82,-20 -20,-12" fill="#24242D" stroke="#64647A" stroke-width="2"/>
+          <path d="M-26 -58 L-60 -78" stroke="#D6263A" stroke-width="7" stroke-linecap="round"/>
+          <path d="M-28 -44 L-72 -50" stroke="#D6263A" stroke-width="7" stroke-linecap="round"/>
+          <path d="M-28 -30 L-70 -20" stroke="#D6263A" stroke-width="7" stroke-linecap="round"/>
+          <ellipse cx="-13" cy="26" rx="16" ry="10" fill="#F0F0F0" stroke="#8A8A94" stroke-width="2"/>
+          <ellipse cx="15"  cy="26" rx="16" ry="10" fill="#F0F0F0" stroke="#8A8A94" stroke-width="2"/>
+          <rect x="-28" y="23" width="30" height="5" rx="2.5" fill="#D6263A"/>
+          <rect x="2"   y="23" width="30" height="5" rx="2.5" fill="#D6263A"/>
+          <rect x="-27" y="16" width="28" height="5" rx="2.5" fill="#F4B51E"/>
+          <rect x="3"   y="16" width="28" height="5" rx="2.5" fill="#F4B51E"/>
+          <ellipse cx="0" cy="-2" rx="24" ry="26" fill="#24242D" stroke="#64647A" stroke-width="3"/>
+          <path d="M-17 -16 Q-10 -31 0 -23 Q10 -31 17 -16 Q8 -3 0 -6 Q-8 -3 -17 -16 Z" fill="#F7F1E4"/>
+          <ellipse cx="-24" cy="-8" rx="8" ry="13" fill="#24242D" stroke="#64647A" stroke-width="3"/>
+          <ellipse cx="24"  cy="-8" rx="8" ry="13" fill="#24242D" stroke="#64647A" stroke-width="3"/>
+          <circle cx="-26" cy="8" r="10" fill="#F7F1E4" stroke="#8A8A94" stroke-width="3"/>
+          <circle cx="26"  cy="8" r="10" fill="#F7F1E4" stroke="#8A8A94" stroke-width="3"/>
+          <polygon points="-25,-58 -17,-80 -6,-61" fill="#24242D" stroke="#64647A" stroke-width="3"/>
+          <polygon points="25,-58 17,-80 6,-61"   fill="#24242D" stroke="#64647A" stroke-width="3"/>
+          <circle cx="0" cy="-40" r="31" fill="#24242D" stroke="#64647A" stroke-width="3"/>
+          <path d="M-15 -63 Q0 -71 15 -63" stroke="#D6263A" stroke-width="6" fill="none" stroke-linecap="round"/>
+          <ellipse cx="5" cy="-28" rx="20" ry="14" fill="#F2C9A0"/>
+          <ellipse cx="9" cy="-36" rx="5" ry="4" fill="#2A2320"/>
+          <path d="M2 -24 q7 6 14 0" stroke="#2A2320" stroke-width="3" fill="none" stroke-linecap="round"/>
+          <ellipse cx="-9" cy="-50" rx="9" ry="11" fill="#FFFFFF"/>
+          <ellipse cx="11" cy="-50" rx="9" ry="11" fill="#FFFFFF"/>
+          <circle cx="-6" cy="-48" r="4.5" fill="#E33A2E"/>
+          <circle cx="14" cy="-48" r="4.5" fill="#E33A2E"/>
+        </g>
+    </g>
+
+    <!-- the player -->
+    <g id="hero" transform="translate(500,570)">
+      <ellipse cx="0" cy="40" rx="54" ry="14" fill="#000" opacity=".4"/>
+      <g id="hero-bob" class="idle">
+        <g id="hero-scale" transform="scale(1.05)"></g>
+      </g>
+    </g>
+
+    <!-- the near wall you are standing against, and the south door through it -->
+    <polygon points="20,780 980,780 1000,900 0,900" fill="#141A22"/>
+    <polygon points="20,780 980,780 1000,900 0,900" fill="none" stroke="#0A0D11" stroke-width="3"/>
+    <polygon points="36,800 1000,800 1000,812 32,812" fill="url(#gHaz)" opacity=".3"/>
+
+    <g id="door-S" class="door" data-dir="S" tabindex="0" role="button">
+      <rect class="hit" x="374" y="600" width="252" height="300"/>
+      <polygon points="430,780 570,780 620,900 380,900" fill="#070A0E"/>
+      <polygon points="430,780 570,780 620,900 380,900" fill="none" stroke="#6F8299" stroke-width="5"/>
+      <polygon points="430,780 570,780 620,900 380,900" fill="none" stroke="#F4B51E" stroke-width="2" opacity=".5"/>
+      <polygon class="glow" points="430,780 570,780 620,900 380,900" fill="url(#gDoorLight)"/>
+      <g class="ringpulse"><polygon points="424,774 576,774 630,900 370,900" fill="none" stroke="#35E0C8" stroke-width="5"/></g>
+      <g class="plaque">
+        <rect x="462" y="594" width="76" height="8" rx="3" fill="#2A3340"/>
+        <line x1="478" y1="602" x2="478" y2="648" stroke="#4A5869" stroke-width="4"/>
+        <line x1="522" y1="602" x2="522" y2="648" stroke="#4A5869" stroke-width="4"/>
+        <polygon class="plaque-face" points="405,648 595,648 609,700 595,752 405,752 391,700" fill="url(#gPlaque)" stroke="#0A0D11" stroke-width="3"/>
+        <text class="sum" x="500" y="686">4 + 1</text>
+        <g class="dots" transform="translate(500,730)"></g>
+      </g>
+    </g>
+
+    <!-- the centre of the base: whoever you chose to go and find -->
+    <g id="goalgroup" hidden>
+      <g transform="translate(566,606) scale(0.95)">
+        <ellipse cx="0" cy="40" rx="54" ry="13" fill="#000" opacity=".4"/>
+        <g id="goal-bob" class="cheer"></g>
+        <g fill="#F4B51E" opacity=".9">
+          <polygon points="-94,18 -90,8 -86,18 -76,22 -86,26 -90,36 -94,26 -104,22"/>
+          <polygon points="58,-78 61,-86 64,-78 72,-75 64,-72 61,-64 58,-72 50,-75"/>
+        </g>
+      </g>
+    </g>
+  </svg>
+  </div>
+
+  <div id="flash"></div>
+  <div id="toast" aria-live="polite"></div>
+  <canvas id="confetti"></canvas>
+
+  <aside class="rail left">
+    <div id="console" class="panel">
+      <span class="panel-label">Eggman's lock code</span>
+      <div id="code-line">
+      <div id="egg-slot">
+        <svg id="egg" class="egg" viewBox="0 0 100 112" aria-hidden="true">
+          <rect x="36" y="96" width="12" height="12" rx="3" fill="#1A212B"/>
+          <rect x="54" y="96" width="12" height="12" rx="3" fill="#1A212B"/>
+          <path d="M50 34 C78 34 90 60 88 82 C87 95 70 100 50 100 C30 100 13 95 12 82 C10 60 22 34 50 34Z" fill="#D1332E"/>
+          <path d="M50 34 C60 34 68 38 72 44 L28 44 C32 38 40 34 50 34Z" fill="#F0F0F0"/>
+          <circle cx="26" cy="76" r="10" fill="#E8C36A"/><circle cx="74" cy="76" r="10" fill="#E8C36A"/>
+          <ellipse cx="50" cy="26" rx="25" ry="23" fill="#F2C9A0"/>
+          <path d="M25 22 h50" stroke="#2A2320" stroke-width="9" stroke-linecap="round"/>
+          <circle class="lens" cx="37" cy="23" r="7.5" fill="#6FE3FF"/>
+          <circle class="lens" cx="63" cy="23" r="7.5" fill="#6FE3FF"/>
+          <path d="M50 30 l7 9 h-14Z" fill="#E8A090"/>
+          <g class="mo-neutral">
+            <path d="M48 42 C36 42 26 48 20 56 C32 54 40 50 48 46Z" fill="#E8822A" stroke="#6E3408" stroke-width="2.5" stroke-linejoin="round"/>
+            <path d="M52 42 C64 42 74 48 80 56 C68 54 60 50 52 46Z" fill="#E8822A" stroke="#6E3408" stroke-width="2.5" stroke-linejoin="round"/>
+          </g>
+          <g class="mo-laugh" hidden>
+            <path d="M48 40 C34 42 24 52 18 62 C32 58 40 52 48 46Z" fill="#E8822A" stroke="#6E3408" stroke-width="2.5" stroke-linejoin="round"/>
+            <path d="M52 40 C66 42 76 52 82 62 C68 58 60 52 52 46Z" fill="#E8822A" stroke="#6E3408" stroke-width="2.5" stroke-linejoin="round"/>
+            <ellipse cx="50" cy="52" rx="7" ry="5" fill="#5A2018"/>
+          </g>
+          <g class="mo-mad" hidden>
+            <path d="M48 44 C36 44 28 44 20 40 C30 50 40 52 48 48Z" fill="#E8822A" stroke="#6E3408" stroke-width="2.5" stroke-linejoin="round"/>
+            <path d="M52 44 C64 44 72 44 80 40 C70 50 60 52 52 48Z" fill="#E8822A" stroke="#6E3408" stroke-width="2.5" stroke-linejoin="round"/>
+            <path d="M26 12 l20 6" stroke="#2A2320" stroke-width="4" stroke-linecap="round"/>
+            <path d="M74 12 l-20 6" stroke="#2A2320" stroke-width="4" stroke-linecap="round"/>
+          </g>
+        </svg>
+      </div>
+      </div>
+      <span id="code-text">Open the door that makes <b>5</b>.</span>
+    </div>
+
+    <div id="tools">
+      <button class="tool hintbtn" id="btn-hint">Show me</button>
+      <button class="tool" id="btn-say">Say it again</button>
+      <button class="tool" id="btn-quit">New base</button>
+    </div>
+  </aside>
+
+  <aside class="rail right">
+    <div id="mapwrap" class="panel">
+      <span class="panel-label">Base scanner</span>
+      <canvas id="minimap" width="232" height="232"></canvas>
+      <div id="maplegend">
+        <span><i style="background:#35E0C8"></i>You</span>
+        <span><i style="background:#44536A"></i>Explored</span>
+        <span><i id="legend-swatch" style="background:#F2912F"></i><span id="legend-goal">Tails</span></span>
+        <span><i style="background:#F4B51E"></i>Ring</span>
+      </div>
+    </div>
+
+    <div id="readouts">
+      <div class="panel stat rooms"><span class="panel-label">Rooms found</span><span class="v" id="st-rooms">1</span></div>
+      <div class="panel stat rings"><span class="panel-label">Rings</span><span class="v" id="st-rings">0</span></div>
+    </div>
+  </aside>
+
+  <!-- ===================== TITLE ===================== -->
+  <div class="overlay" id="title-screen">
+    <div class="panel card">
+      <svg class="egg-big" viewBox="0 0 100 112" aria-hidden="true">
+        <use href="#egg-art"/>
+      </svg>
+      <h1>Eggman's <em>Math Base</em></h1>
+      <p>Dr. Eggman locked every door in his secret base. The code is written above
+         each one &mdash; add one, pick the door that matches, and tunnel your way to
+         the middle, where <b id="intro-goal">Tails</b> is waiting. Rings are hidden
+         down the wrong turns.</p>
+      <div id="castpick">
+        <div class="panel setting">
+          <span class="panel-label">You play as</span>
+          <div class="charpick" id="pick-player"></div>
+        </div>
+        <div class="panel setting">
+          <span class="panel-label">Go and find</span>
+          <div class="charpick" id="pick-goal"></div>
+        </div>
+      </div>
+      <div id="settings">
+        <div class="panel setting">
+          <span class="panel-label">Base size</span>
+          <div class="seg" id="seg-size">
+            <button data-v="3" aria-pressed="false">Tiny<br>3&times;3</button>
+            <button data-v="5" aria-pressed="true">Base<br>5&times;5</button>
+            <button data-v="7" aria-pressed="false">Huge<br>7&times;7</button>
+          </div>
+        </div>
+        <div class="panel setting">
+          <span class="panel-label">Maths</span>
+          <div class="seg" id="seg-math">
+            <button data-v="1" aria-pressed="true">Add 1</button>
+            <button data-v="2" aria-pressed="false">Add 1&nbsp;or&nbsp;2</button>
+            <button data-v="3" aria-pressed="false">Add 1&ndash;3</button>
+          </div>
+        </div>
+        <div class="panel setting">
+          <span class="panel-label">Biggest first number</span>
+          <input class="numin" id="limit-input" type="number" min="2" max="9" step="1"
+                 value="9" inputmode="numeric" aria-describedby="limit-note">
+          <p class="note" id="limit-note">Practising <b id="limit-example">1&ndash;9 + 1</b>.</p>
+        </div>
+        <div class="panel setting">
+          <span class="panel-label">Counting dots</span>
+          <div class="seg" id="seg-dots">
+            <button data-v="on" aria-pressed="true">On</button>
+            <button data-v="off" aria-pressed="false">Off</button>
+          </div>
+        </div>
+        <div class="panel setting">
+          <span class="panel-label">Guide glow</span>
+          <div class="seg" id="seg-guide">
+            <button data-v="never" aria-pressed="false">Never</button>
+            <button data-v="tries" aria-pressed="true">After 2<br>wrong</button>
+            <button data-v="always" aria-pressed="false">Always</button>
+          </div>
+        </div>
+        <div class="panel setting">
+          <span class="panel-label">Voice</span>
+          <div class="seg" id="seg-voice">
+            <button data-v="on" aria-pressed="true">On</button>
+            <button data-v="off" aria-pressed="false">Off</button>
+          </div>
+          <p class="note" id="voice-note" hidden></p>
+        </div>
+        <div class="panel setting">
+          <span class="panel-label">Sound</span>
+          <div class="seg" id="seg-sound">
+            <button data-v="on" aria-pressed="true">On</button>
+            <button data-v="off" aria-pressed="false">Off</button>
+          </div>
+        </div>
+      </div>
+      <div class="btnrow">
+        <button class="bigbtn" id="btn-fixed">Enter the secret base</button>
+        <button class="bigbtn alt" id="btn-random">Build a random base</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== WIN ===================== -->
+  <div class="overlay" id="win-screen" hidden>
+    <div class="panel card">
+      <svg class="egg-big" viewBox="0 0 100 112" aria-hidden="true"><use href="#egg-art"/></svg>
+      <h1>You cracked <em>every lock!</em></h1>
+      <p id="win-note">You found Tails in the middle of the base.</p>
+      <div id="winstats">
+        <div class="panel wst"><div class="wv" id="w-rooms">0</div><div class="wl">Rooms</div></div>
+        <div class="panel wst"><div class="wv" id="w-right">0</div><div class="wl">Codes right</div></div>
+        <div class="panel wst"><div class="wv" id="w-wrong">0</div><div class="wl">Wrong turns</div></div>
+        <div class="panel wst"><div class="wv" id="w-rings">0</div><div class="wl">Rings</div></div>
+      </div>
+      <div class="btnrow">
+        <button class="bigbtn alt" id="btn-again">Another random base</button>
+        <button class="bigbtn ghost" id="btn-menu">Back to the front door</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ============================================================
+   EGGMAN'S MATH BASE -- game logic
+   A perfect (loop-free) maze means exactly one door per room
+   leads toward the centre, so the lock code can always be made
+   to point the right way -- even from down a wrong branch.
+   ============================================================ */
+
+/* ---------- tiny helpers ---------- */
+const $ = (id) => document.getElementById(id);
+const DIRS = {
+  N: { dx: 0, dy: -1, opp: "S", anchor: { x: 500, y: 342 }, word: "top" },
+  S: { dx: 0, dy: 1, opp: "N", anchor: { x: 500, y: 762 }, word: "bottom" },
+  W: { dx: -1, dy: 0, opp: "E", anchor: { x: 162, y: 556 }, word: "left" },
+  E: { dx: 1, dy: 0, opp: "W", anchor: { x: 838, y: 556 }, word: "right" },
+};
+const ORDER = ["N", "E", "S", "W"];
+/* y for the sum: [with dots below, centred on the plaque] */
+const SUM_Y = { N: [178, 192], W: [306, 320], E: [306, 320], S: [686, 700] };
+const NUMWORD = ["zero","one","two","three","four","five","six","seven","eight","nine","ten",
+                 "eleven","twelve"];
+const show = (el, on) => { el.style.display = on ? "" : "none"; };
+
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const shuffle = (arr, rnd) => {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(rnd() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+};
+
+/* ---------- the cast ---------- */
+const SVGNS = "http://www.w3.org/2000/svg";
+const CAST = {
+  sonic:    { name: "Sonic",    map: "#4C8FF0" },
+  tails:    { name: "Tails",    map: "#F2912F" },
+  knuckles: { name: "Knuckles", map: "#E0574A" },
+  amy:      { name: "Amy",      map: "#F5A6C8" },
+  shadow:   { name: "Shadow",   map: "#D6263A" },
+};
+const CAST_ORDER = ["sonic", "tails", "knuckles", "amy", "shadow"];
+const artFor = (key) =>
+  document.querySelector('#cast [data-char="' + key + '"]').cloneNode(true);
+const goalName = () => CAST[settings.goal].name;
+
+/* ---------- settings ---------- */
+const settings = { size: 5, maxAdd: 1, dots: true, guide: "tries", voice: true, sound: true,
+                   player: "sonic", goal: "tails", limit: 9 };
+try {
+  const saved = JSON.parse(localStorage.getItem("eggman-math-base") || "null");
+  if (saved) Object.assign(settings, saved);
+} catch (e) { /* storage blocked -- defaults are fine */ }
+const saveSettings = () => {
+  try { localStorage.setItem("eggman-math-base", JSON.stringify(settings)); } catch (e) {}
+};
+
+function mountCast() {
+  for (const [slot, key] of [["hero-scale", settings.player], ["goal-bob", settings.goal]]) {
+    const el = $(slot);
+    el.textContent = "";
+    el.appendChild(artFor(key));
+  }
+  $("intro-goal").textContent = goalName();
+  $("legend-goal").textContent = goalName();
+  $("legend-swatch").style.background = CAST[settings.goal].map;
+}
+function buildPickers() {
+  for (const [boxId, which] of [["pick-player", "player"], ["pick-goal", "goal"]]) {
+    const box = $(boxId);
+    box.textContent = "";
+    for (const key of CAST_ORDER) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "charbtn";
+      b.dataset.char = key;
+      const svg = document.createElementNS(SVGNS, "svg");
+      svg.setAttribute("viewBox", "-106 -102 154 144");
+      svg.setAttribute("aria-hidden", "true");
+      svg.appendChild(artFor(key));
+      const label = document.createElement("span");
+      label.textContent = CAST[key].name;
+      b.append(svg, label);
+      b.addEventListener("click", () => { pickChar(which, key); SFX.click(); });
+      box.appendChild(b);
+    }
+  }
+  syncPickers();
+}
+/* Picking someone who already holds the other slot swaps the two, so the
+   player and the rescue are never the same character. */
+function pickChar(which, key) {
+  const other = which === "player" ? "goal" : "player";
+  if (settings[other] === key) settings[other] = settings[which];
+  settings[which] = key;
+  saveSettings();
+  syncPickers();
+  mountCast();
+}
+function syncPickers() {
+  for (const [boxId, which] of [["pick-player", "player"], ["pick-goal", "goal"]])
+    for (const b of $(boxId).children)
+      b.setAttribute("aria-pressed", String(b.dataset.char === settings[which]));
+}
+
+/* ---------- sound ---------- */
+let actx = null;
+function audio() {
+  if (!actx) {
+    const C = window.AudioContext || window.webkitAudioContext;
+    if (C) actx = new C();
+  }
+  if (actx && actx.state === "suspended") actx.resume();
+  return actx;
+}
+function tone(freq, start, dur, type, vol) {
+  const a = audio(); if (!a || !settings.sound) return;
+  const t0 = a.currentTime + start;
+  const osc = a.createOscillator(), g = a.createGain();
+  osc.type = type || "square";
+  osc.frequency.setValueAtTime(freq, t0);
+  g.gain.setValueAtTime(0, t0);
+  g.gain.linearRampToValueAtTime(vol == null ? 0.16 : vol, t0 + 0.012);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  osc.connect(g); g.connect(a.destination);
+  osc.start(t0); osc.stop(t0 + dur + 0.02);
+}
+const SFX = {
+  click: () => tone(520, 0, 0.07, "square", 0.1),
+  right: () => { tone(660, 0, 0.1, "square", .16); tone(880, .09, .12, "square", .16); tone(1320, .2, .18, "triangle", .14); },
+  wrong: () => { tone(200, 0, 0.16, "sawtooth", .1); tone(150, .14, .22, "sawtooth", .09); },
+  door:  () => { tone(300, 0, 0.1, "sine", .1); tone(520, .07, .14, "sine", .08); },
+  ring:  () => { tone(1050, 0, .08, "triangle", .15); tone(1570, .07, .16, "triangle", .13); },
+  win:   () => [523, 659, 784, 1046, 1318].forEach((f, i) => tone(f, i * 0.13, 0.3, "square", 0.15)),
+};
+
+/* ---------- voice ---------- */
+let voice = null;
+function pickVoice() {
+  if (!("speechSynthesis" in window)) return null;
+  const vs = speechSynthesis.getVoices();
+  if (!vs.length) return null;
+  const pref = ["Google UK English Female","Google US English","Samantha","Karen","Microsoft Zira","Microsoft Aria"];
+  for (const name of pref) { const v = vs.find((x) => x.name === name); if (v) return v; }
+  const isEnglish = (v) => (v.lang || "").toLowerCase().split(/[-_]/)[0] === "en";
+  return vs.find((v) => isEnglish(v) && /gb|uk|us/i.test(v.lang)) ||
+         vs.find(isEnglish) || vs[0];
+}
+if ("speechSynthesis" in window) {
+  speechSynthesis.onvoiceschanged = () => { voice = pickVoice(); };
+  voice = pickVoice();
+}
+/* Plenty of machines (notably Linux without speech-dispatcher) expose the
+   speech API but ship zero voices, so speak() fails silently. Check for a real
+   voice before relying on it, and count the pips aloud instead when there
+   isn't one -- a pre-reader needs the number either way. */
+const ttsReady = () =>
+  "speechSynthesis" in window && speechSynthesis.getVoices().length > 0;
+
+let countTimers = [];
+function stopCounting() {
+  countTimers.forEach(clearTimeout);
+  countTimers = [];
+  $("holo-pips").classList.remove("counting");
+}
+function countAloud(n) {
+  stopCounting();
+  if (!n) return;
+  const box = $("holo-pips");
+  const pips = [...box.children];
+  for (let i = 0; i < n; i++) tone(392 + i * 46, i * 0.26, 0.2, "triangle", 0.15);
+  if (!pips.length) return;                 /* dots are switched off */
+  box.classList.add("counting");
+  pips.forEach((p) => p.classList.remove("lit"));
+  for (let i = 0; i < n; i++)
+    countTimers.push(setTimeout(() => { if (pips[i]) pips[i].classList.add("lit"); }, i * 260));
+  countTimers.push(setTimeout(() => box.classList.remove("counting"), n * 260 + 240));
+}
+/* text for a real voice, number for the fallback */
+function narrate(text, n) {
+  if (!settings.voice) return;
+  if (ttsReady()) say(text); else countAloud(n);
+}
+
+function say(text) {
+  if (!settings.voice || !("speechSynthesis" in window)) return;
+  try {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.rate = 0.9; u.pitch = 1.15; u.volume = 1;
+    if (!voice) voice = pickVoice();
+    if (voice) u.voice = voice;
+    speechSynthesis.speak(u);
+  } catch (e) { /* voice is a nicety, never a blocker */ }
+}
+
+/* ---------- maze ---------- */
+function buildMaze(n, seed) {
+  const rnd = mulberry32(seed);
+  const cells = [];
+  for (let y = 0; y < n; y++) {
+    const row = [];
+    for (let x = 0; x < n; x++) row.push({ x, y, walls: { N: 1, S: 1, E: 1, W: 1 }, visited: false, seen: false, ring: false });
+    cells.push(row);
+  }
+  const at = (x, y) => (x >= 0 && y >= 0 && x < n && y < n ? cells[y][x] : null);
+
+  /* Randomised Prim's. A depth-first carve makes long corridors, which
+     leaves nearly every room a two-door hallway; growing from a frontier
+     gives a bushy tree -- real three- and four-door junctions to choose
+     between, and more dead ends to hide rings in. */
+  const inMaze = new Set();
+  const frontier = [];
+  const pushFrontier = (c) => {
+    for (const d of ORDER) {
+      const nb = at(c.x + DIRS[d].dx, c.y + DIRS[d].dy);
+      if (nb && !inMaze.has(nb) && frontier.indexOf(nb) < 0) frontier.push(nb);
+    }
+  };
+  const seedCell = at(Math.floor(rnd() * n), Math.floor(rnd() * n));
+  inMaze.add(seedCell);
+  pushFrontier(seedCell);
+  while (frontier.length) {
+    const c = frontier.splice(Math.floor(rnd() * frontier.length), 1)[0];
+    const link = shuffle(ORDER.slice(), rnd)
+      .map((d) => ({ d, nb: at(c.x + DIRS[d].dx, c.y + DIRS[d].dy) }))
+      .filter((o) => o.nb && inMaze.has(o.nb))[0];
+    c.walls[link.d] = 0;
+    link.nb.walls[DIRS[link.d].opp] = 0;
+    inMaze.add(c);
+    pushFrontier(c);
+  }
+
+  const mid = Math.floor(n / 2);
+  const goal = at(mid, mid);
+
+  /* distance from the centre, over open passages only */
+  goal.dist = 0;
+  const q = [goal];
+  while (q.length) {
+    const c = q.shift();
+    for (const d of ORDER) {
+      if (c.walls[d]) continue;
+      const nb = at(c.x + DIRS[d].dx, c.y + DIRS[d].dy);
+      if (nb && nb.dist === undefined) { nb.dist = c.dist + 1; q.push(nb); }
+    }
+  }
+
+  /* Front door. Picking the furthest perimeter room made routes of up to
+     42 doors -- far too long for a toddler -- so aim for a target length
+     and take the perimeter room closest to it. */
+  const wanted = { 3: 4, 5: 8, 7: 12 }[n] || Math.round(n * 1.7);
+  const least = n - 1;               /* never open a door straight onto the centre */
+  const edge = [];
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++)
+    if ((x === 0 || y === 0 || x === n - 1 || y === n - 1) && cells[y][x].dist >= least)
+      edge.push(cells[y][x]);
+  shuffle(edge, rnd);
+  const deg = (c) => ORDER.filter((d) => !c.walls[d]).length;
+  /* Score, not a tiebreak: a room two doors wide is worth going one step
+     off the target length for, so the first lock isn't a one-door formality. */
+  const score = (c) => Math.abs(c.dist - wanted) + (deg(c) === 1 ? 1.6 : 0);
+  edge.sort((a, b) => score(a) - score(b));
+  const start = edge[0];
+
+  /* a ring waits at the end of every wrong branch */
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const c = cells[y][x];
+    if (deg(c) === 1 && c !== goal && c !== start) c.ring = true;
+  }
+
+  return { n, cells, at, goal, start, rnd };
+}
+const openDirs = (c) => ORDER.filter((d) => !c.walls[d]);
+function correctDir(c) {
+  for (const d of openDirs(c)) {
+    const nb = maze.at(c.x + DIRS[d].dx, c.y + DIRS[d].dy);
+    if (nb && nb.dist === c.dist - 1) return d;
+  }
+  return null;
+}
+
+/* ---------- game state ---------- */
+let maze = null, pos = null, problem = null, busy = false;
+let stats = { rooms: 0, right: 0, wrong: 0, rings: 0, streakWrong: 0 };
+let trail = [];
+
+function startGame(size, seed) {
+  if (typeof updateVoiceUI === "function") updateVoiceUI();
+  mountCast();
+  settings.size = size; saveSettings();
+  maze = buildMaze(size, seed);
+  pos = maze.start;
+  stats = { rooms: 0, right: 0, wrong: 0, rings: 0, streakWrong: 0 };
+  trail = [];
+  $("title-screen").hidden = true;
+  $("win-screen").hidden = true;
+  stopConfetti();
+  enterRoom(true);
+}
+
+function enterRoom(first) {
+  if (!pos.visited) { pos.visited = true; stats.rooms++; }
+  trail.push({ x: pos.x, y: pos.y });
+  /* fog of war: rooms you can see a door into become ghosts on the scanner */
+  for (const d of openDirs(pos)) {
+    const nb = maze.at(pos.x + DIRS[d].dx, pos.y + DIRS[d].dy);
+    if (nb) nb.seen = true;
+  }
+  document.body.classList.add("nohover");   /* the cursor has not moved yet */
+  $("st-rooms").textContent = stats.rooms;
+  $("st-rings").textContent = stats.rings;
+  $("roomtag").textContent = "SECTOR " + "ABCDEFGH"[pos.x] + (pos.y + 1);
+  drawMap();
+
+  if (pos === maze.goal) { renderGoalRoom(); return; }
+
+  problem = makeProblem(pos);
+  renderRoom();
+  const line = "Open the door that makes " + problem.target + ".";
+  $("holo-num").textContent = problem.target;
+  $("code-text").innerHTML = "Open the door that makes <b>" + problem.target + "</b>.";
+  renderPips(problem.target);
+  eggFace("neutral");
+  narrate((first ? "Welcome to Eggman's base. " : "") +
+          "Find the door that makes " + NUMWORD[problem.target] + ".", problem.target);
+}
+
+/* ---------- the maths ---------- */
+/* clamped on read as well as on input, so a hand-edited saved value can't
+   produce a room with no valid decoys */
+const limitNow = () => {
+  const v = parseInt(settings.limit, 10);
+  /* `|| 9` here would turn a typed 0 into 9 -- the hardest setting -- when the
+     grown-up was clearly nudging downwards. Only a non-number falls back. */
+  return Number.isFinite(v) ? Math.max(2, Math.min(9, v)) : 9;
+};
+function makeProblem(cell) {
+  const rnd = Math.random;
+  const dirs = openDirs(cell);
+  const good = correctDir(cell);
+  const maxAdd = settings.maxAdd;
+  const cap = limitNow();            /* the biggest first number, set by the grown-up */
+  const LO = 2, hi = cap + maxAdd;
+  const addFor = (sum) => {
+    const options = [];
+    for (let a = 1; a <= maxAdd; a++) if (sum - a >= 1 && sum - a <= cap) options.push(a);
+    return options[Math.floor(rnd() * options.length)] || 1;
+  };
+  const target = LO + Math.floor(rnd() * (hi - LO + 1));
+  const pool = [];
+  for (let s = LO; s <= hi; s++) if (s !== target) pool.push(s);
+  shuffle(pool, rnd);
+  /* keep the decoys close to the target so it stays a real comparison */
+  pool.sort((a, b) => Math.abs(a - target) - Math.abs(b - target));
+  const near = pool.slice(0, Math.max(4, dirs.length + 2));
+  shuffle(near, rnd);
+
+  const doors = {};
+  let k = 0;
+  for (const d of dirs) {
+    /* A low limit can leave fewer distinct sums than there are doors, so the
+       decoys wrap round. They may repeat each other, never the target. */
+    const sum = d === good ? target : near[k++ % near.length];
+    const add = addFor(sum);
+    doors[d] = { sum, add, left: sum - add };
+  }
+  return { target, good, doors };
+}
+
+/* ---------- drawing a room ---------- */
+function dotRow(g, left, add) {
+  g.textContent = "";
+  const total = left + add;
+  const gap = total > 10 ? 12 : total > 8 ? 14 : 16;
+  const r = total > 10 ? 4.4 : total > 8 ? 5 : 5.6;
+  for (let i = 0; i < total; i++) {
+    const c = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+    c.setAttribute("cx", ((i - (total - 1) / 2) * gap).toFixed(1));
+    c.setAttribute("cy", 0);
+    c.setAttribute("r", r);
+    c.setAttribute("class", i < left ? "dot" : "dot add");
+    g.appendChild(c);
+  }
+}
+function renderRoom() {
+  $("goalgroup").style.display = "none";
+  show($("lockholo"), true);
+  $("hero").style.transform = "translate(500px,570px)";
+  for (const d of ORDER) {
+    const g = $("door-" + d);
+    const info = problem.doors[d];
+    g.classList.remove("guide", "shake");
+    if (!info) { show(g, false); g.setAttribute("tabindex", "-1"); continue; }
+    show(g, true);
+    g.setAttribute("tabindex", "0");
+    g.setAttribute("aria-label", info.left + " plus " + info.add + ", " + DIRS[d].word + " door");
+    const sum = g.querySelector(".sum");
+    sum.textContent = info.left + " + " + info.add;
+    sum.setAttribute("y", SUM_Y[d][settings.dots ? 0 : 1]);
+    const dots = g.querySelector(".dots");
+    if (settings.dots) { dotRow(dots, info.left, info.add); show(dots, true); }
+    else show(dots, false);
+  }
+  const ring = $("ring-pickup");
+  if (pos.ring) { ring.removeAttribute("hidden"); ring.setAttribute("tabindex", "0"); }
+  else { ring.setAttribute("hidden", ""); ring.setAttribute("tabindex", "-1"); }
+
+  if (settings.guide === "always" || (settings.guide === "tries" && stats.streakWrong >= 2)) {
+    $("door-" + problem.good).classList.add("guide");
+  }
+}
+function renderGoalRoom() {
+  for (const d of ORDER) { show($("door-" + d), false); $("door-" + d).setAttribute("tabindex", "-1"); }
+  show($("lockholo"), false);
+  $("ring-pickup").setAttribute("hidden", "");
+  $("goalgroup").removeAttribute("hidden");
+  $("goalgroup").style.display = "";
+  $("hero").style.transform = "translate(300px,655px)";
+  $("code-text").innerHTML = "<b>All locks open!</b>";
+  renderPips(0);
+  eggFace("mad");
+  SFX.win();
+  narrate("You did it! You found " + goalName() + "!", 0);
+  toast("YOU FOUND " + goalName().toUpperCase() + "!", "good");
+  setTimeout(showWin, 1200);
+}
+function renderPips(nn) {
+  const box = $("holo-pips");
+  stopCounting();
+  box.textContent = "";
+  if (!settings.dots || !nn) return;
+  const gap = nn > 10 ? 18 : nn > 8 ? 20 : 23, r = nn > 10 ? 6.8 : nn > 8 ? 7.5 : 8.5;
+  for (let i = 0; i < nn; i++) {
+    const c = document.createElementNS(SVGNS, "circle");
+    c.setAttribute("cx", ((i - (nn - 1) / 2) * gap).toFixed(1));
+    c.setAttribute("cy", "0");
+    c.setAttribute("r", r);
+    box.appendChild(c);
+  }
+}
+function eggFace(which) {
+  const e = $("egg");
+  e.querySelector(".mo-neutral").toggleAttribute("hidden", which !== "neutral");
+  e.querySelector(".mo-laugh").toggleAttribute("hidden", which !== "laugh");
+  e.querySelector(".mo-mad").toggleAttribute("hidden", which !== "mad");
+}
+let toastTimer = null;
+function toast(text, kind) {
+  const t = $("toast");
+  t.textContent = text;
+  t.className = "show " + (kind || "");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.className = kind || ""; }, 1100);
+}
+
+/* ---------- moving between rooms ---------- */
+function openDoor(dir) {
+  if (busy || !problem || !problem.doors[dir]) return;
+  busy = true;
+  const right = dir === problem.good;
+  const g = $("door-" + dir);
+
+  if (right) {
+    stats.right++; stats.streakWrong = 0;
+    SFX.right(); eggFace("mad");
+    toast("YES! " + problem.target, "good");
+    narrate("Yes! " + NUMWORD[problem.target] + "! The door is opening.", 0);
+  } else {
+    stats.wrong++; stats.streakWrong++;
+    SFX.wrong(); eggFace("laugh");
+    toast("WRONG WAY!", "bad");
+    g.classList.add("shake");
+    narrate("Oh no, that one makes " + NUMWORD[problem.doors[dir].sum] + ". Wrong way!", 0);
+  }
+
+  const delay = right ? 520 : 1250;
+  setTimeout(() => {
+    const a = DIRS[dir].anchor;
+    $("hero").style.transform = "translate(" + a.x + "px," + a.y + "px)";
+    SFX.door();
+    setTimeout(() => {
+      $("flash").classList.add("on");
+      setTimeout(() => {
+        pos = maze.at(pos.x + DIRS[dir].dx, pos.y + DIRS[dir].dy);
+        enterRoom(false);
+        $("flash").classList.remove("on");
+        busy = false;
+      }, 200);
+    }, 420);
+  }, delay);
+}
+
+/* ---------- the fog-of-war scanner ---------- */
+function drawMap() {
+  const cv = $("minimap"), n = maze.n;
+  const dpr = window.devicePixelRatio || 1;
+  const css = Math.max(120, Math.round(cv.clientWidth || 200));
+  const back = Math.round(css * dpr);
+  if (cv.width !== back) { cv.width = back; cv.height = back; }
+  const c = cv.getContext("2d");
+  c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  c.clearRect(0, 0, css, css);
+  c.fillStyle = "#0A0D11"; c.fillRect(0, 0, css, css);
+
+  const pad = 8, span = css - pad * 2, s = span / n;
+  const px = (x) => pad + x * s, py = (y) => pad + y * s;
+  const cx = (x) => px(x) + s / 2, cy = (y) => py(y) + s / 2;
+
+  /* unexplored static: faint noise so the dark reads as "not scanned yet" */
+  c.fillStyle = "#121923";
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const cell = maze.cells[y][x];
+    if (!cell.visited && !cell.seen) c.fillRect(px(x) + 2, py(y) + 2, s - 4, s - 4);
+  }
+  /* ghosts: rooms you have glimpsed through a doorway */
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const cell = maze.cells[y][x];
+    if (cell.seen && !cell.visited) {
+      c.fillStyle = "#1E2835"; c.fillRect(px(x) + 2, py(y) + 2, s - 4, s - 4);
+      c.fillStyle = "#4A5869"; c.font = "700 " + Math.max(9, s * 0.4) + "px Nunito, sans-serif";
+      c.textAlign = "center"; c.textBaseline = "middle";
+      c.fillText("?", cx(x), cy(y) + 1);
+    }
+  }
+  /* explored rooms */
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const cell = maze.cells[y][x];
+    if (!cell.visited) continue;
+    c.fillStyle = "#44536A";
+    c.fillRect(px(x) + 1.5, py(y) + 1.5, s - 3, s - 3);
+  }
+  /* the trail you walked */
+  if (trail.length > 1) {
+    c.strokeStyle = "rgba(53,224,200,.45)";
+    c.lineWidth = Math.max(2, s * 0.14); c.lineJoin = "round"; c.lineCap = "round";
+    c.beginPath(); c.moveTo(cx(trail[0].x), cy(trail[0].y));
+    for (let i = 1; i < trail.length; i++) c.lineTo(cx(trail[i].x), cy(trail[i].y));
+    c.stroke();
+  }
+  /* known walls around explored rooms */
+  c.strokeStyle = "#0A0D11"; c.lineWidth = Math.max(2, s * 0.1);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const cell = maze.cells[y][x];
+    if (!cell.visited) continue;
+    c.beginPath();
+    if (cell.walls.N) { c.moveTo(px(x), py(y)); c.lineTo(px(x + 1), py(y)); }
+    if (cell.walls.S) { c.moveTo(px(x), py(y + 1)); c.lineTo(px(x + 1), py(y + 1)); }
+    if (cell.walls.W) { c.moveTo(px(x), py(y)); c.lineTo(px(x), py(y + 1)); }
+    if (cell.walls.E) { c.moveTo(px(x + 1), py(y)); c.lineTo(px(x + 1), py(y + 1)); }
+    c.stroke();
+  }
+  /* rings still out there, on rooms you have seen */
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const cell = maze.cells[y][x];
+    if (cell.ring && (cell.visited || cell.seen)) {
+      c.beginPath(); c.arc(cx(x), cy(y), Math.max(3, s * 0.18), 0, Math.PI * 2);
+      c.strokeStyle = "#F4B51E"; c.lineWidth = Math.max(2, s * 0.09); c.stroke();
+    }
+  }
+  /* the centre, once glimpsed */
+  const g = maze.goal;
+  if (g.visited || g.seen) {
+    c.fillStyle = CAST[settings.goal].map;
+    c.fillRect(px(g.x) + s * 0.26, py(g.y) + s * 0.26, s * 0.48, s * 0.48);
+    c.strokeStyle = "#EDE7DA"; c.lineWidth = 1.5;   /* keeps a blue rescue readable next to teal "you" */
+    c.strokeRect(px(g.x) + s * 0.26, py(g.y) + s * 0.26, s * 0.48, s * 0.48);
+  }
+  /* you */
+  c.fillStyle = "#35E0C8";
+  c.fillRect(px(pos.x) + s * 0.28, py(pos.y) + s * 0.28, s * 0.44, s * 0.44);
+  c.strokeStyle = "rgba(53,224,200,.5)"; c.lineWidth = 2;
+  c.strokeRect(px(pos.x) + 1, py(pos.y) + 1, s - 2, s - 2);
+}
+
+/* ---------- win screen + confetti ---------- */
+function showWin() {
+  $("w-rooms").textContent = stats.rooms;
+  $("w-right").textContent = stats.right;
+  $("w-wrong").textContent = stats.wrong;
+  $("w-rings").textContent = stats.rings;
+  const total = countRings();
+  $("win-note").textContent = stats.rings >= total
+    ? "You found " + goalName() + " AND every single ring. Eggman is furious."
+    : "You found " + goalName() + ". There are still " + (total - stats.rings) + " rings hidden down the side passages.";
+  $("win-screen").hidden = false;
+  startConfetti();
+}
+function countRings() {
+  let t = 0;
+  for (const row of maze.cells) for (const c of row) if (c.ring) t++;
+  return t + stats.rings;
+}
+let confettiRAF = null;
+function startConfetti() {
+  const cv = $("confetti"), c = cv.getContext("2d");
+  const dpr = window.devicePixelRatio || 1;
+  cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
+  cv.style.width = innerWidth + "px"; cv.style.height = innerHeight + "px";
+  c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const colors = ["#F4B51E", "#35E0C8", "#D1332E", "#EDE7DA", "#2B6FD6"];
+  const bits = [];
+  for (let i = 0; i < 160; i++) bits.push({
+    x: Math.random() * innerWidth, y: -20 - Math.random() * innerHeight * 0.6,
+    w: 7 + Math.random() * 9, h: 10 + Math.random() * 12,
+    vy: 1.8 + Math.random() * 3.2, vx: -1 + Math.random() * 2,
+    rot: Math.random() * 6.3, vr: -0.12 + Math.random() * 0.24,
+    col: colors[Math.floor(Math.random() * colors.length)],
+  });
+  let frames = 0;
+  (function step() {
+    c.clearRect(0, 0, innerWidth, innerHeight);
+    for (const b of bits) {
+      b.x += b.vx; b.y += b.vy; b.rot += b.vr;
+      if (b.y > innerHeight + 30) { b.y = -25; b.x = Math.random() * innerWidth; }
+      c.save(); c.translate(b.x, b.y); c.rotate(b.rot);
+      c.fillStyle = b.col; c.fillRect(-b.w / 2, -b.h / 2, b.w, b.h); c.restore();
+    }
+    if (++frames < 420) confettiRAF = requestAnimationFrame(step);
+    else c.clearRect(0, 0, innerWidth, innerHeight);
+  })();
+}
+function stopConfetti() {
+  if (confettiRAF) cancelAnimationFrame(confettiRAF);
+  confettiRAF = null;
+  const cv = $("confetti");
+  cv.getContext("2d").clearRect(0, 0, cv.width, cv.height);
+}
+
+/* ---------- input ---------- */
+for (const d of ORDER) {
+  const g = $("door-" + d);
+  g.addEventListener("click", () => openDoor(d));
+  g.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openDoor(d); }
+  });
+  g.addEventListener("pointerenter", () => { if (!busy) SFX.click(); });
+}
+$("ring-pickup").addEventListener("click", grabRing);
+$("ring-pickup").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" || e.key === " ") { e.preventDefault(); grabRing(); }
+});
+function grabRing() {
+  if (!pos.ring) return;
+  pos.ring = false;
+  stats.rings++;
+  $("st-rings").textContent = stats.rings;
+  $("ring-pickup").setAttribute("hidden", "");
+  SFX.ring(); narrate("A ring!", 0);
+  toast("+1 RING", "bad");
+  drawMap();
+}
+addEventListener("pointermove", () => document.body.classList.remove("nohover"),
+  { passive: true });
+addEventListener("keydown", (e) => {
+  if (!$("title-screen").hidden || !$("win-screen").hidden) return;
+  const k = { ArrowUp: "N", ArrowDown: "S", ArrowLeft: "W", ArrowRight: "E" }[e.key];
+  if (k) { e.preventDefault(); openDoor(k); }
+});
+
+$("btn-hint").addEventListener("click", () => {
+  if (!problem || pos === maze.goal) return;
+  const g = $("door-" + problem.good);
+  g.classList.add("guide");
+  narrate("This one! " + NUMWORD[problem.doors[problem.good].left] + " plus " +
+          NUMWORD[problem.doors[problem.good].add] + " makes " + NUMWORD[problem.target] + ".",
+          problem.target);
+  setTimeout(() => {
+    if (settings.guide !== "always") g.classList.remove("guide");
+  }, 4000);
+});
+$("btn-say").addEventListener("click", () => {
+  if (!problem || pos === maze.goal) return;
+  narrate("Find the door that makes " + NUMWORD[problem.target] + ".", problem.target);
+});
+$("btn-quit").addEventListener("click", () => {
+  updateVoiceUI();
+  if ("speechSynthesis" in window) speechSynthesis.cancel();
+  stopConfetti();
+  $("win-screen").hidden = true;
+  $("title-screen").hidden = false;
+});
+
+/* settings segments */
+function seg(id, apply) {
+  const box = $(id);
+  box.addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    [...box.querySelectorAll("button")].forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    apply(b.dataset.v);
+    saveSettings();
+    SFX.click();
+  });
+}
+function markSeg(id, value) {
+  [...$(id).querySelectorAll("button")].forEach((b) =>
+    b.setAttribute("aria-pressed", String(b.dataset.v === String(value))));
+}
+const limitInput = $("limit-input");
+function updateLimitNote() {
+  const plus = { 1: "+ 1", 2: "+ 1 or 2", 3: "+ 1, 2 or 3" }[settings.maxAdd] || "+ 1";
+  $("limit-example").textContent = "1\u2013" + limitNow() + " " + plus;
+}
+function applyLimit() {
+  settings.limit = limitInput.value;
+  const v = limitNow();
+  settings.limit = v;
+  limitInput.value = v;      /* snap the box back if they typed something out of range */
+  saveSettings();
+  updateLimitNote();
+}
+limitInput.value = limitNow();
+/* clamp on commit, not on every keystroke, so typing is not fought */
+limitInput.addEventListener("change", applyLimit);
+limitInput.addEventListener("blur", applyLimit);
+updateLimitNote();
+
+seg("seg-size",  (v) => { settings.size = +v; });
+seg("seg-math",  (v) => { settings.maxAdd = +v; updateLimitNote(); });
+seg("seg-dots",  (v) => { settings.dots = v === "on"; if (problem) { renderRoom(); renderPips(problem.target); } });
+seg("seg-guide", (v) => { settings.guide = v; });
+seg("seg-voice", (v) => { settings.voice = v === "on"; });
+seg("seg-sound", (v) => { settings.sound = v === "on"; });
+buildPickers();
+mountCast();
+markSeg("seg-size", settings.size);
+markSeg("seg-math", settings.maxAdd);
+markSeg("seg-dots", settings.dots ? "on" : "off");
+markSeg("seg-guide", settings.guide);
+markSeg("seg-voice", settings.voice ? "on" : "off");
+markSeg("seg-sound", settings.sound ? "on" : "off");
+
+function updateVoiceUI() {
+  const ok = ttsReady();
+  const note = $("voice-note");
+  note.hidden = ok;
+  note.textContent = "No speech voices are installed on this computer, so the " +
+    "lock code is counted out in beeps instead.";
+  $("btn-say").textContent = ok ? "Say it again" : "Count it again";
+}
+if ("speechSynthesis" in window)
+  speechSynthesis.addEventListener("voiceschanged", updateVoiceUI);
+updateVoiceUI();
+setTimeout(updateVoiceUI, 1200);   /* some browsers load voices late */
+
+const FIXED_SEED = 20260214;
+$("btn-fixed").addEventListener("click", () => { audio(); startGame(settings.size, FIXED_SEED); });
+$("btn-random").addEventListener("click", () => { audio(); startGame(settings.size, (Math.random() * 2147483647) | 0); });
+$("btn-again").addEventListener("click", () => { audio(); startGame(settings.size, (Math.random() * 2147483647) | 0); });
+$("btn-menu").addEventListener("click", () => {
+  updateVoiceUI();
+  stopConfetti(); $("win-screen").hidden = true; $("title-screen").hidden = false;
+});
+
+addEventListener("resize", () => { if (maze) drawMap(); });
+/* a resting room so the title screen has something behind it */
+maze = buildMaze(5, FIXED_SEED);
+pos = maze.start;
+problem = makeProblem(pos);
+renderRoom();
+$("roomtag").textContent = "SECTOR " + "ABCDEFGH"[pos.x] + (pos.y + 1);
+drawMap();
+</script>
